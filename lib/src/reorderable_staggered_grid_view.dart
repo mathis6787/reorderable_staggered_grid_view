@@ -43,6 +43,17 @@ class ReorderableStaggeredGridView extends StatefulWidget {
   /// Should be true when there’s only one scroll view on the screen.
   final bool? primary;
 
+  /// The viewport has an area before and after the visible area to cache items
+  /// that are about to become visible when the user scrolls.
+  ///
+  /// Items that fall in this cache area are laid out even though they are not
+  /// (yet) visible on screen. The [cacheExtent] describes how many pixels
+  /// the cache area extends before the leading edge and after the trailing edge
+  /// of the viewport.
+  ///
+  /// When null, Flutter uses the platform default (typically 250 logical pixels).
+  final double? cacheExtent;
+
   /// Whether to wrap each child in an [AutomaticKeepAlive].
   /// Defaults to true.
   final bool addAutomaticKeepAlives;
@@ -121,6 +132,7 @@ class ReorderableStaggeredGridView extends StatefulWidget {
     this.scrollDirection = Axis.vertical,
     this.reverse = false,
     this.primary,
+    this.cacheExtent,
     this.addAutomaticKeepAlives = true,
     this.addRepaintBoundaries = true,
     this.padding,
@@ -256,6 +268,7 @@ class _ReorderableStaggeredGridViewState
         shrinkWrap: widget.shrinkWrap,
         reverse: widget.reverse,
         primary: widget.primary,
+        cacheExtent: widget.cacheExtent,
 
         // UI params
         padding: widget.padding,
