@@ -46,13 +46,10 @@ class ReorderableStaggeredGridView extends StatefulWidget {
   /// The viewport has an area before and after the visible area to cache items
   /// that are about to become visible when the user scrolls.
   ///
-  /// Items that fall in this cache area are laid out even though they are not
-  /// (yet) visible on screen. The [cacheExtent] describes how many pixels
-  /// the cache area extends before the leading edge and after the trailing edge
-  /// of the viewport.
-  ///
-  /// When null, Flutter uses the platform default (typically 250 logical pixels).
-  final double? cacheExtent;
+  /// Items in this area are laid out before becoming visible. Use
+  /// [ScrollCacheExtent.pixels] or [ScrollCacheExtent.viewport] to select units.
+  /// When null, Flutter uses its default caching behavior.
+  final ScrollCacheExtent? scrollCacheExtent;
 
   /// Whether to wrap each child in an [AutomaticKeepAlive].
   /// Defaults to true.
@@ -132,7 +129,7 @@ class ReorderableStaggeredGridView extends StatefulWidget {
     this.scrollDirection = Axis.vertical,
     this.reverse = false,
     this.primary,
-    this.cacheExtent,
+    this.scrollCacheExtent,
     this.addAutomaticKeepAlives = true,
     this.addRepaintBoundaries = true,
     this.padding,
@@ -175,21 +172,29 @@ class _ReorderableStaggeredGridViewState
   @override
   void initState() {
     _scrollEndNotifier = ScrollEndNotifier();
-    _items = widget.items;
+    _items = List.of(widget.items);
     _scrollController = widget.controller ?? ScrollController();
     super.initState();
   }
 
-  // Update grid if items changed
   @override
   void didUpdateWidget(covariant ReorderableStaggeredGridView oldWidget) {
-    if (oldWidget.items.length != widget.items.length ||
-        widget.enable != oldWidget.enable) {
-      _items = widget.items;
-      return;
-    }
-
     super.didUpdateWidget(oldWidget);
+    final draggingKey = _draggingItem?.animationKey;
+    final lastDraggedKey = _lastDraggedItem?.animationKey;
+    // The parent owns item dimensions, contents and order, including while a
+    // resize pointer is active. Keep widget identity independent of snapshots.
+    _items = List.of(widget.items);
+    _draggingItem = _itemWithAnimationKey(draggingKey);
+    _lastDraggedItem = _itemWithAnimationKey(lastDraggedKey);
+  }
+
+  ReorderableStaggeredGridViewItem? _itemWithAnimationKey(Key? key) {
+    if (key == null) return null;
+    for (final item in _items) {
+      if (item.animationKey == key) return item;
+    }
+    return null;
   }
 
   // ========== AUTO-SCROLL METHODS ==========
@@ -268,7 +273,7 @@ class _ReorderableStaggeredGridViewState
         shrinkWrap: widget.shrinkWrap,
         reverse: widget.reverse,
         primary: widget.primary,
-        cacheExtent: widget.cacheExtent,
+        scrollCacheExtent: widget.scrollCacheExtent,
 
         // UI params
         padding: widget.padding,
@@ -300,6 +305,7 @@ class _ReorderableStaggeredGridViewState
             // Item
             item: item,
             isLastDraggedItem: identical(item, _lastDraggedItem),
+            isBeingDragged: identical(item, _draggingItem),
             index: index,
 
             // UI
@@ -337,7 +343,12 @@ class _ReorderableStaggeredGridViewState
 
             // Accepting
             onWillAcceptWithDetails: (details) {
-              if (_isAutoScrolling || details.data == item.data) return false;
+              if (_isAutoScrolling ||
+                  _draggingItem == null ||
+                  _draggingItem?.animationKey == item.animationKey ||
+                  details.data == item.data) {
+                return false;
+              }
 
               if (widget.onWillAcceptWithDetails != null) {
                 return widget.onWillAcceptWithDetails!(details);
@@ -355,13 +366,28 @@ class _ReorderableStaggeredGridViewState
               return true;
             },
             onAcceptWithDetails: (details) {
-              assert(_draggingItem != null);
+              final draggedItem = _draggingItem;
+              final targetIndex = _items.indexWhere(
+                (entry) => entry.animationKey == item.animationKey,
+              );
+              if (draggedItem == null || targetIndex < 0) return;
+              final draggedIndex = _items.indexWhere(
+                (entry) => entry.animationKey == draggedItem.animationKey,
+              );
+              if (draggedIndex < 0 || draggedIndex == targetIndex) return;
 
-              _items.remove(_draggingItem);
-              _items.insert(index, _draggingItem!);
-
-              setState(() => _draggingItem = null);
-              widget.onAcceptWithDetails?.call(details, index);
+              setState(() {
+                _items.removeAt(draggedIndex);
+                _items.insert(targetIndex, draggedItem);
+                _draggingItem = null;
+              });
+              widget.onAcceptWithDetails?.call(
+                DragTargetDetails(
+                  data: draggedItem.data,
+                  offset: details.offset,
+                ),
+                targetIndex,
+              );
             },
           );
         },

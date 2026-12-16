@@ -14,6 +14,9 @@ class ReorderableStaggeredGridItemWidget extends StatelessWidget {
   /// The [isLastDraggedItem] using to define that
   final bool isLastDraggedItem;
 
+  /// Whether this stable item is the current drag source.
+  final bool isBeingDragged;
+
   /// The [isLongPressDraggable] indicates does it take a long press to drag or not.
   final bool isLongPressDraggable;
 
@@ -72,6 +75,7 @@ class ReorderableStaggeredGridItemWidget extends StatelessWidget {
     super.key,
     required this.item,
     required this.isLastDraggedItem,
+    required this.isBeingDragged,
     required this.isDraggingEnabled,
     required this.isLongPressDraggable,
     required this.willAcceptOffsetDuration,
@@ -104,7 +108,7 @@ class ReorderableStaggeredGridItemWidget extends StatelessWidget {
         // Enabled all
         : DraggableGridItem(
             // Required key to start animation
-            key: ObjectKey(item),
+            key: ValueKey(item.animationKey),
             index: index,
 
             // Is long press need
@@ -133,6 +137,7 @@ class ReorderableStaggeredGridItemWidget extends StatelessWidget {
 
             // Child
             isLastDraggedItem: isLastDraggedItem,
+            isBeingDragged: isBeingDragged,
             item: item,
           );
   }

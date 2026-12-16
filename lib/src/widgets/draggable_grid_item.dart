@@ -15,6 +15,9 @@ class DraggableGridItem extends StatefulWidget {
   /// The [isLastDraggedItem] define that the item should be animated after reordering or not.
   final bool isLastDraggedItem;
 
+  /// Survives externally updated data snapshots during an active drag.
+  final bool isBeingDragged;
+
   /// The [isLongPressDraggable] indicates does it take a long press to drag or not.
   final bool isLongPressDraggable;
 
@@ -75,6 +78,7 @@ class DraggableGridItem extends StatefulWidget {
     super.key,
     required this.item,
     required this.isLastDraggedItem,
+    required this.isBeingDragged,
     required this.isLongPressDraggable,
     required this.onDragStarted,
     required this.onDragUpdate,
@@ -100,7 +104,7 @@ class _DraggableGridItemState extends State<DraggableGridItem> {
   /// [_onLeave] - return the target object to its original place
   ///
   void _onLeave(Object? data) {
-    if (data == widget.item.data) {
+    if (widget.isBeingDragged || data == widget.item.data) {
       return;
     }
 
@@ -115,7 +119,7 @@ class _DraggableGridItemState extends State<DraggableGridItem> {
   /// [_onWillAcceptWithDetails] - shifts the object, indicating that it is ready to replace another grid element
   ///
   bool _onWillAcceptWithDetails(DragTargetDetails<Object?> details) {
-    if (details.data == widget.item.data) {
+    if (widget.isBeingDragged || details.data == widget.item.data) {
       return false;
     }
 
